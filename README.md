@@ -4,36 +4,94 @@ An unofficial Discord Rich Presence companion for the RPG Maker MV version of Fe
 
 Discord controls tooltip rendering and may collapse line breaks. The companion sends one line per party member, shortening values to current HP and Mind if needed to fit Discord's text limit. The main menu uses the large cover asset and has no small image. The elapsed timer begins on a new game or load and stays anchored while that session runs.
 
-## Install
+## Setup
 
-Close the game before installing. Keep the downloaded companion in a permanent folder. Start the Discord desktop app and enable activity sharing in its settings.
+[Download the latest release](https://github.com/haldaw04/FearAndHungerPresence/releases/latest)
 
-Download and extract the build for your operating system and CPU architecture from Releases. Open the companion to choose the game folder in the graphical installer. Keep the companion in its permanent location afterward. On Linux or macOS you may need to make it executable first. For terminal installation, use the commands below, replacing the paths with yours.
+Before installing, close the game, open Discord Desktop, and enable Activity Sharing in Discord settings. Extract the download to a permanent folder and keep the companion there. No Python installation is required for release downloads.
 
-**Windows**
+### Windows
+
+1. Download `fearhunger-presence-windows-X64.zip` and extract it.
+2. Open `fearhunger-presence.exe`.
+3. Select your Fear & Hunger installation folder.
+4. Launch the game normally with Discord Desktop open.
+
+The companion starts automatically with the game after this one-time setup.
+
+### macOS
+
+1. Download `fearhunger-presence-macos-ARM64.zip` for Apple Silicon (M1 and newer), or `fearhunger-presence-macos-X64.zip` for Intel.
+2. Extract the ZIP and open Terminal in the extracted folder.
+3. Run the following commands.
+
+```sh
+chmod +x ./fearhunger-presence
+./fearhunger-presence
+```
+
+4. Select your game folder or app bundle in the installer.
+5. Launch the game normally with Discord Desktop open.
+
+The companion starts automatically with the game. The macOS build is unsigned. If macOS blocks it, review **System Settings → Privacy & Security → Open Anyway**, where available.
+
+### Linux — Native
+
+1. Download `fearhunger-presence-linux-X64.zip` and extract it.
+2. Open Terminal in the extracted folder and run the following commands.
+
+```sh
+chmod +x ./fearhunger-presence
+./fearhunger-presence
+```
+
+3. Select your game folder. If asked about Steam Proton, choose **No** for a native game.
+4. Launch the game normally with Discord Desktop open.
+
+The companion starts automatically with the game.
+
+### Linux — Steam / Proton
+
+1. Download `fearhunger-presence-linux-X64.zip` and extract it to a permanent folder.
+2. Open Terminal in the extracted folder and run the following commands.
+
+```sh
+chmod +x ./fearhunger-presence
+./fearhunger-presence
+```
+
+3. Select your Fear & Hunger folder and choose **Yes** when asked about Steam Proton.
+4. Copy the launch options shown by the installer.
+5. Open **Steam → Fear & Hunger → Properties → Launch Options** and paste the entire generated line.
+6. Launch the game through Steam with Discord Desktop open.
+
+Steam starts the companion automatically on future launches. Keep `%command%` in the launch options so Steam can substitute the game command.
+
+### After setup
+
+- The companion exits when the game closes.
+- If you move the companion or game folder, run the installer again. For Proton, replace the Steam launch options with the newly generated line.
+- If setup cannot find the game, select the folder containing `www/js/plugins.js` or the `www` folder itself.
+
+### Terminal installation
+
+For a manual install, replace the example paths with your own.
 
 ```powershell
 .\fearhunger-presence.exe --install "C:\Games\Fear and Hunger"
 ```
 
-**macOS or native Linux**
-
 ```sh
-chmod +x ./fearhunger-presence
 ./fearhunger-presence --install "/path/to/game"
 ```
 
-The game folder should contain `www/js/plugins.js`. The installer also accepts a macOS app bundle or the `www` folder itself. Once installed, the game starts the companion automatically. Restart the game after installing or updating. The companion exits after the game closes.
-
-### Steam and Proton on Linux
-
-The Windows game runs inside Proton. Install the exporter and use the Linux host companion with the Steam launch wrapper.
+For Steam/Proton on Linux, add `--proton` and copy the printed launch options into Steam once.
 
 ```sh
 ./fearhunger-presence --install "/path/to/Fear.and.Hunger" --proton
 ```
 
-Copy the launch options printed by the installer into Steam → game Properties → Launch Options. Set them once. Steam replaces `%command%` with the game command. If you move the companion or game, rerun the installer and replace the launch options. This mode disables in-game process launching so the Linux companion runs outside Wine. It also works with a custom game command through `--launch --state-file PATH -- COMMAND`.
+The Proton option runs the Linux companion outside Wine and disables in-game launching. A custom game command can also be used with `--launch --state-file PATH -- COMMAND`.
 
 ## Assets
 
