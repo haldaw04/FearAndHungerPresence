@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import random
 import signal
 import socket
 import struct
@@ -18,6 +19,15 @@ import uuid
 APP_ID = "1585755495442948169"
 STALE_SECONDS = 120
 REFRESH_SECONDS = 60
+MENU_STATUSES = (
+    "Status: Pants have been shitten.",
+    "Status: Preparing to lose 5 coin flips in a row",
+    "Status: Breathing deep while it goes in slow",
+    "Status: Staring at the title screen of doom and despair",
+    "Status: Grieving over the run I just sold",
+    "Status: Mentally preparing to be Chambara",
+    "Status: A terrifying presence is approaching the dungeons (me)",
+)
 PORTRAITS = {"Cahara": "cahara", "D'arce": "d_arce", "Enki": "enki",
              "Ragnvaldr": "ragnvaldr", "Marriage": "marriage",
              "Abominable Marriage": "abominablemarriage"}
@@ -74,7 +84,14 @@ def party_tooltip(party):
     return "\n".join(rows)[:128]
 
 
-def activity_for(data):
+def menu_status_for(data, previous):
+    """Choose once on entering the title screen, and keep it until leaving."""
+    if not data or data.get("game_state") != "Main menu":
+        return None
+    return previous if previous is not None else random.choice(MENU_STATUSES)
+
+
+def activity_for(data, menu_status=None):
     if not data:
         return None
     state = str(data.get("game_state") or "In game")
@@ -84,7 +101,7 @@ def activity_for(data):
     form = str(data.get("protagonist_form") or "")
     protagonist = str(data.get("protagonist") or "")
     details = "In Main Menu." if menu else state + (": " + location if location else "")
-    label = "Status: Pants have been shitten." if menu else (
+    label = (menu_status or MENU_STATUSES[0]) if menu else (
         "Fear & Hunger" if over else form or protagonist or "Playing Fear & Hunger")
     if not menu and not over:
         count, maximum = data.get("party_current"), data.get("party_max")
@@ -244,6 +261,7 @@ def run_companion(args):
     connection_status = None
     state_status = None
     returned_activity = None
+    menu_status = None
     def report(message):
         log_event(args.state_file, message)
     try:
@@ -252,6 +270,7 @@ def run_companion(args):
             if args.visibility_check and now - began >= 90:
                 break
             data = read_state(args.state_file)
+            menu_status = menu_status_for(data, menu_status)
             current_state = "Game state available." if data else "No fresh game state."
             if current_state != state_status:
                 report(current_state)
@@ -266,7 +285,7 @@ def run_companion(args):
                     break
             desired = ({"name": "Fear & Hunger", "type": 0, "details": "Presence visibility check",
                         "state": "Checking Discord activity sharing"}
-                       if args.visibility_check else activity_for(data))
+                       if args.visibility_check else activity_for(data, menu_status))
             key = json.dumps(desired, sort_keys=True)
             if rpc and rpc.closed.is_set():
                 rpc.close()
