@@ -1,8 +1,52 @@
+<div align="center">
+
 # Fear & Hunger Rich Presence
 
-An unofficial Discord Rich Presence companion for the RPG Maker MV version of Fear & Hunger. It shows the current scene, location, protagonist or Marriage form, party count, and party HP and Mind. Hover over the large portrait for the party list. Mind is the game's MP stat.
+**Your expedition, displayed on Discord.**
 
-Discord controls tooltip rendering and may collapse line breaks. The companion sends one line per party member, shortening values to current HP and Mind if needed to fit Discord's text limit. The main menu uses the large cover asset and has no small image. The elapsed timer begins on a new game or load and stays anchored while that session runs.
+An unofficial, cross-platform Discord Rich Presence companion for Fear & Hunger.
+
+[**Download latest release**](https://github.com/haldaw04/FearAndHungerPresence/releases/latest) · [Setup guide](#setup) · [Screenshots](#screenshots)
+
+[![Build companion](https://github.com/haldaw04/FearAndHungerPresence/actions/workflows/build.yml/badge.svg)](https://github.com/haldaw04/FearAndHungerPresence/actions/workflows/build.yml)
+
+</div>
+
+## Features
+
+- Live location and scene, including the main menu and in-game menus.
+- Character portraits, including Marriage and Abominable Marriage.
+- Party count and hover tooltips with each member’s HP and Mind.
+- Session timer and automatic companion startup after setup.
+- Windows, macOS, and Linux builds, including Steam/Proton setup.
+
+Discord controls tooltip rendering and may collapse line breaks. Mind corresponds to the game’s MP stat.
+
+## Screenshots
+
+<div align="center">
+  <img src="docs/screenshots/party-tooltip.png" alt="Discord activity showing Ragnvaldr and the party HP and Mind tooltip" width="480">
+  <p><em>Hover over the portrait to see the party’s HP and Mind.</em></p>
+</div>
+
+<details>
+<summary>More Discord previews</summary>
+<br>
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/main-menu.png" alt="Fear & Hunger main menu activity" width="360"><br><sub>Main menu</sub></td>
+    <td align="center"><img src="docs/screenshots/exploring.png" alt="Ragnvaldr exploring the Tower of Endless" width="360"><br><sub>Exploring</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/cahara-menu.png" alt="Cahara in the catacombs with party stats" width="360"><br><sub>Cahara and party stats</sub></td>
+    <td align="center"><img src="docs/screenshots/marriage.png" alt="Marriage form with party stats" width="360"><br><sub>Marriage</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/enki-menu.png" alt="Enki in the game menu" width="360"><br><sub>Enki</sub></td>
+    <td align="center"><img src="docs/screenshots/darce-exploring.png" alt="D'arce exploring" width="360"><br><sub>D’arce</sub></td>
+  </tr>
+</table>
+</details>
 
 ## Setup
 
