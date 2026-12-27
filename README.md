@@ -17,10 +17,11 @@ An unofficial, cross-platform Discord Rich Presence companion for Fear & Hunger.
 - Live location and scene, including the main menu and in-game menus.
 - Character portraits, including Marriage and Abominable Marriage.
 - Party count and hover tooltips with each member’s HP and Mind.
+- Real-time combat detection, enemy portraits, and body-part HP breakdowns.
 - Session timer and automatic companion startup after setup.
 - Windows, macOS, and Linux builds, including Steam/Proton setup.
 
-Discord controls tooltip rendering and may collapse line breaks. Mind corresponds to the game’s MP stat.
+Discord controls tooltip rendering and may collapse line breaks.
 
 ## Screenshots
 
@@ -44,6 +45,9 @@ Discord controls tooltip rendering and may collapse line breaks. Mind correspond
   <tr>
     <td align="center"><img src="docs/screenshots/enki-menu.png" alt="Enki in the game menu" width="360"><br><sub>Enki</sub></td>
     <td align="center"><img src="docs/screenshots/darce-exploring.png" alt="D'arce exploring" width="360"><br><sub>D’arce</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/codex-clipboard-460d1e31-6206-4174-87ea-0d6a915ae488.png" alt="Night lurch combat body-part HP tooltip" width="360"><br><sub>Combat tooltip</sub></td>
   </tr>
 </table>
 </details>
