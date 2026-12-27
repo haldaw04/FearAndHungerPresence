@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local Discord Rich Presence companion for Fear & Hunger."""
 import argparse
+from collections import Counter
 import contextlib
 import json
 import os
@@ -15,6 +16,7 @@ import sys
 import threading
 import time
 import uuid
+from enemy_assets import enemy_asset
 
 APP_ID = "1585755495442948169"
 STALE_SECONDS = 120
@@ -91,6 +93,79 @@ def menu_status_for(data, previous):
     return previous if previous is not None else random.choice(MENU_STATUSES)
 
 
+def combat_tooltip(enemies, portrait_index=0):
+    """Fit distinct enemy and limb statistics into Discord's 128-character field."""
+    if not isinstance(enemies, list):
+        return ""
+    enemies = [e for e in enemies if isinstance(e, dict) and e.get("name")]
+    if not enemies:
+        return ""
+    counts = Counter(str(e["name"]) for e in enemies)
+    seen = Counter()
+    rows = []
+    for enemy in enemies:
+        name = str(enemy["name"])
+        seen[name] += 1
+        title = f"{name} #{seen[name]}" if counts[name] > 1 else name
+        parts = []
+        for part in enemy.get("parts", []) if isinstance(enemy.get("parts"), list) else []:
+            if not isinstance(part, dict) or not part.get("name"):
+                continue
+            hp, maximum = part.get("hp"), part.get("max_hp")
+            value = str(int(hp)) if isinstance(hp, (int, float)) else "?"
+            value += "/" + (str(int(maximum)) if isinstance(maximum, (int, float)) else "?")
+            parts.append((str(part["name"]), value))
+        rows.append((title, parts))
+
+    def render(compact=0):
+        lines = []
+        for title, parts in rows:
+            fields = []
+            for name, value in parts:
+                if compact:
+                    name = (name.replace("right ", "R ").replace("left ", "L ")
+                            .replace("front ", "F ").replace("hind ", "H "))
+                if compact == 2:
+                    name = {"torso": "Tor", "head": "Hd", "Body": "Body",
+                            "R arm": "R arm", "L arm": "L arm",
+                            "R leg": "R leg", "L leg": "L leg"}.get(name, name)
+                fields.append(f"{name} {value}")
+            lines.append(title + (": " + ", ".join(fields) if fields else ""))
+        return "\n".join(lines)
+
+    full = render()
+    if len(full) <= 128:
+        return full
+    for level in (1, 2):
+        compact = render(level)
+        if len(compact) <= 128:
+            return compact
+    # Keep every title where possible, then distribute remaining space across
+    # enemies. Full, untruncated values remain in the local game-state file.
+    original_count = sum(len(parts) for _, parts in rows)
+    while True:
+        omitted = original_count - sum(len(parts) for _, parts in rows)
+        suffix = f"\n… +{omitted} parts" if omitted else ""
+        result = render(2) + suffix
+        if len(result) <= 128:
+            return result
+        candidates = [i for i, (_, parts) in enumerate(rows) if parts]
+        if not candidates:
+            break
+        other = [i for i in candidates if i != portrait_index]
+        index = max(other or candidates, key=lambda i: len(rows[i][1]))
+        rows[index][1].pop()
+    titles = []
+    for title, _ in rows:
+        candidate = "\n".join(titles + [title])
+        remaining = len(rows) - len(titles) - 1
+        if len(candidate + (f"\n… +{remaining} enemies" if remaining else "")) > 128:
+            break
+        titles.append(title)
+    remaining = len(rows) - len(titles)
+    return ("\n".join(titles) + (f"\n… +{remaining} enemies" if remaining else ""))[:128]
+
+
 def activity_for(data, menu_status=None):
     if not data:
         return None
@@ -111,6 +186,17 @@ def activity_for(data, menu_status=None):
     tooltip = "Fear & Hunger" if menu or over else party_tooltip(data.get("party"))
     result = {"name": "Fear & Hunger", "type": 0, "details": details[:128], "state": label[:128],
               "assets": {"large_image": image, "large_text": tooltip}}
+    combat = data.get("combat")
+    if state == "In combat" and isinstance(combat, dict):
+        enemies = combat.get("enemies") or []
+        first = enemies[0] if enemies and isinstance(enemies[0], dict) else {}
+        key = enemy_asset(combat.get("portrait_name"), combat.get("portrait_battlers"))
+        if not key and combat.get("portrait_name"):
+            key = "funger_cover"
+        if key:
+            result["assets"]["small_image"] = key
+            hover = combat_tooltip(combat.get("enemies"), combat.get("portrait_index", 0)) or str(combat.get("portrait_name"))
+            result["assets"]["small_text"] = hover[:128]
     start = data.get("run_start")
     if not menu and not over and isinstance(start, (int, float)) and 0 < start <= time.time() + 60:
         result["timestamps"] = {"start": int(start)}
@@ -314,6 +400,9 @@ def run_companion(args):
                                 report("Discord acknowledged the presence update (local client).")
                                 returned = response.get("data")
                                 if isinstance(returned, dict):
+                                    returned_assets = returned.get("assets")
+                                    if isinstance(returned_assets, dict):
+                                        report("Discord returned assets=" + json.dumps(returned_assets, ensure_ascii=False))
                                     identity = (returned.get("name"), returned.get("application_id"))
                                     if identity != returned_activity:
                                         report("Returned activity name=" + str(identity[0] or "unreported") +
@@ -341,6 +430,8 @@ def run_companion(args):
             if rpc and not pending and (key != last_sent or refresh) and now >= next_send:
                 nonce = str(uuid.uuid4())
                 try:
+                    if desired is not None:
+                        report("Sending assets=" + json.dumps(desired.get("assets", {}), ensure_ascii=False))
                     rpc.send(1, {"cmd": "SET_ACTIVITY", "args": {"pid": os.getpid(),
                              "activity": desired}, "nonce": nonce})
                     if desired is not None:
@@ -375,7 +466,10 @@ def launch_game(args):
     if not command:
         raise SystemExit("Provide a game command after --.")
     child = subprocess.Popen(executable_command() + ["--state-file", str(args.state_file),
-                             "--client-id", args.client_id, "--managed"])
+                             "--client-id", args.client_id, "--managed"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL,
+                             start_new_session=(os.name == "posix"))
     try:
         return subprocess.call(command)
     finally:

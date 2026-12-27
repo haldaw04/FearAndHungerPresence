@@ -21,6 +21,7 @@
   var selections = { 246: 1, 242: 3, 243: 4, 244: 5 };
   var session = false, start = 0, lastCheck = 0, lastWrite = 0;
   var lastPayload = '', cached = { active: false }, warned = false;
+  var troopMembers = null, enemyGroups = [], firstEnemy = null;
 
   // Node timers continue while Chromium suspends rendering in a background window.
   var timers = require('timers');
@@ -58,6 +59,76 @@
     if (ids.indexOf(11) >= 0) return 'Abominable Marriage';
     if (ids.indexOf(9) >= 0) return 'Marriage';
     return '';
+  }
+
+  // RPG Maker MV represents each limb as a separate enemy. Consecutive parts
+  // with the same name belong to one creature; a repeated part starts another.
+  function combatEnemies(scene) {
+    if (typeof Scene_Battle === 'undefined' || !(scene instanceof Scene_Battle) ||
+        typeof $gameTroop === 'undefined' || !$gameTroop || !$gameTroop.members) {
+      troopMembers = null;
+      enemyGroups = [];
+      firstEnemy = null;
+      return null;
+    }
+    var members = $gameTroop.members();
+    if (members !== troopMembers) {
+      troopMembers = members;
+      enemyGroups = [];
+      firstEnemy = null;
+      var group = null;
+      members.forEach(function (enemy) {
+        var record = enemy && enemy.enemy && enemy.enemy();
+        var raw = record && record.name || '';
+        var match = /^(.*?)\s*\[([^\]]+)\]\s*$/.exec(raw);
+        var name = (match ? match[1] : raw).trim();
+        var part = match ? match[2].trim() : 'Body';
+        if (!name) { group = null; return; }
+        if (!group || group.name !== name || !match || !group.multipart ||
+            group.parts.some(function (p) { return p.part === part; })) {
+          group = { name: name, multipart: !!match, parts: [] };
+          enemyGroups.push(group);
+        }
+        group.parts.push({ part: part, enemy: enemy, seen: false });
+        if (!match) group = null;
+      });
+    }
+    enemyGroups.forEach(function (group) {
+      group.parts.forEach(function (part) {
+        var enemy = part.enemy;
+        if (enemy && (enemy.isAppeared ? enemy.isAppeared() : !enemy._hidden)) part.seen = true;
+      });
+    });
+    var visible = enemyGroups.filter(function (group) {
+      return group.parts.some(function (p) { return p.seen; });
+    });
+    // The battle target window selects the underlying battler. A limb belongs
+    // to its whole creature, so use the containing group for the portrait.
+    function alive(part) {
+      return part.seen && Number(part.enemy.hp) > 0;
+    }
+    var selected = visible.filter(function (group) {
+      return group.parts.some(function (part) {
+        return alive(part) && (part.enemy.isSelected ? part.enemy.isSelected() : part.enemy._selected);
+      });
+    })[0];
+    var living = visible.filter(function (group) { return group.parts.some(alive); });
+    firstEnemy = selected || (living.indexOf(firstEnemy) >= 0 ? firstEnemy : living[0]) || visible[0] || null;
+    return {
+      portrait_name: firstEnemy ? firstEnemy.name : '',
+      portrait_index: visible.indexOf(firstEnemy),
+      portrait_battlers: firstEnemy ? firstEnemy.parts.filter(function (p) { return p.seen; })
+        .map(function (p) {
+          var record = p.enemy && p.enemy.enemy && p.enemy.enemy();
+          return record && record.battlerName || '';
+        }).filter(function (name) { return !!name; }) : [],
+      enemies: visible.map(function (group) {
+        return { name: group.name, parts: group.parts.filter(function (p) { return p.seen; })
+          .map(function (p) {
+            return { name: p.part, hp: Number(p.enemy.hp), max_hp: Number(p.enemy.mhp) };
+          }) };
+      })
+    };
   }
 
   // Rename after writing so the companion never reads a partial document.
@@ -137,6 +208,12 @@
   SceneManager.updateMain = function () {
     update.apply(this, arguments);
     var scene = this._scene;
+    // Clear the previous troop when leaving battle.
+    if (troopMembers && (typeof Scene_Battle === 'undefined' || !(scene instanceof Scene_Battle))) {
+      troopMembers = null;
+      enemyGroups = [];
+      firstEnemy = null;
+    }
     if ((typeof Scene_Title !== 'undefined' && scene instanceof Scene_Title) ||
         (typeof Scene_Gameover !== 'undefined' && scene instanceof Scene_Gameover)) {
       if (session && typeof Scene_Map !== 'undefined' && this._nextScene instanceof Scene_Map) return;
@@ -150,7 +227,11 @@
     var now = Date.now();
     if (now - lastCheck < 1000) return;
     lastCheck = now;
-    try { var state = snapshot(scene); if (state) publish(state, false); }
+    try { var state = snapshot(scene); if (state) {
+      var combat = combatEnemies(scene);
+      if (combat) state.combat = combat;
+      publish(state, false);
+    } }
     catch (e) { if (!warned) console.warn('[FearHungerPresence] Snapshot failed:', e); warned = true; }
   };
   var heartbeat = timers.setInterval(function () { publish(cached, true); }, 5000);
