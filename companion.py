@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import contextlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -60,7 +61,9 @@ def log_event(state_file, message):
             output.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + message + "\n")
     except OSError:
         pass
-    print(message, flush=True)
+    # Redirected Windows consoles can use a legacy code page.
+    with contextlib.suppress(OSError, UnicodeError):
+        print(message, flush=True)
 
 
 def party_tooltip(party):
@@ -212,12 +215,42 @@ def ipc_paths():
                               for d in dirs if d for n in range(10)))
 
 
+class WindowsPipeReader:
+    """Read only available bytes so a synchronous pipe read cannot block writes."""
+
+    def __init__(self, stream, closed):
+        import ctypes
+        from ctypes import wintypes
+        import msvcrt
+
+        self.stream = stream
+        self.closed = closed
+        self.handle = msvcrt.get_osfhandle(stream.fileno())
+        self.ctypes = ctypes
+        self.available_type = wintypes.DWORD
+        self.peek = ctypes.WinDLL("kernel32", use_last_error=True).PeekNamedPipe
+        self.peek.argtypes = (wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+                              wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD)
+        self.peek.restype = wintypes.BOOL
+
+    def read(self, size):
+        while not self.closed.is_set():
+            available = self.available_type()
+            if not self.peek(self.handle, None, 0, None, self.ctypes.byref(available), None):
+                raise self.ctypes.WinError(self.ctypes.get_last_error())
+            if available.value:
+                return self.stream.read(min(size, available.value))
+            self.closed.wait(0.02)
+        raise EOFError()
+
+
 class RPC:
     def __init__(self, stream, sock=None):
         self.stream, self.sock = stream, sock
         self.events = queue.Queue()
         self.write_lock = threading.Lock()
         self.closed = threading.Event()
+        self.reader = WindowsPipeReader(stream, self.closed) if sys.platform == "win32" else stream
 
     @classmethod
     def connect(cls, client_id):
@@ -264,7 +297,7 @@ class RPC:
     def read_exact(self, length):
         chunks = bytearray()
         while len(chunks) < length:
-            part = self.stream.read(length - len(chunks))
+            part = self.reader.read(length - len(chunks))
             if not part:
                 raise EOFError()
             chunks.extend(part)
@@ -317,7 +350,12 @@ def instance_lock(path):
                 handle.write(b"0")
                 handle.flush()
             handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                    raise BlockingIOError(errno.EAGAIN, "Companion already running") from exc
+                raise
         else:
             import fcntl
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
